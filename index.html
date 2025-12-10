@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pertumbuhan IPM Indonesia (Responsif)</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        /* BASE STYLES (Berlaku untuk semua, termasuk HP) */
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 10px; /* Padding lebih kecil untuk HP */
+            background-color: #eef2f7;
+            color: #333;
+            transition: background-color 0.5s;
+        }
+
+        .container {
+            max-width: 100%; /* Lebar penuh di HP */
+            margin: 0 auto;
+            background: #ffffff;
+            padding: 20px;
+            border-radius: 8px; /* Sudut lebih lembut */
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+            transition: max-width 0.3s;
+        }
+
+        h1 {
+            color: #007bff;
+            text-align: center;
+            margin-bottom: 20px;
+            padding-bottom: 5px;
+            font-size: 1.8em; /* Ukuran font lebih kecil untuk HP */
+            border-bottom: 2px solid #007bff;
+        }
+
+        /* Animasi sederhana untuk judul */
+        .animated-title {
+            animation: fadeInDown 1s ease-in-out;
+        }
+
+        @keyframes fadeInDown {
+            from { opacity: 0; transform: translateY(-20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Styling untuk area grafik */
+        #ipmChartContainer {
+            position: relative;
+            height: 300px; /* Tinggi lebih pendek di HP */
+            margin-bottom: 20px;
+            padding: 10px;
+            border-radius: 6px;
+            background: #f8f9fa;
+            border: 1px solid #dee2e6;
+            animation: fadeIn 1.5s ease-out;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        /* Tombol Pop-up */
+        .info-button {
+            display: block;
+            width: 90%; /* Lebar lebih besar di HP */
+            margin: 15px auto;
+            padding: 12px;
+            background-color: #28a745;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 1em;
+            transition: background-color 0.3s, transform 0.2s;
+            text-align: center;
+        }
+
+        .info-button:hover {
+            background-color: #218838;
+            transform: scale(1.03);
+        }
+
+        /* Penjelasan Awal */
+        #explanation {
+            background-color: #e9f7ff;
+            padding: 15px;
+            border-left: 5px solid #007bff;
+            border-radius: 5px;
+            margin-top: 15px;
+            font-size: 0.9em;
+        }
+
+        /* Detail saat grafik diklik */
+        #chart-detail {
+            margin-top: 20px;
+            padding: 15px;
+            border: 1px dashed #ced4da;
+            border-radius: 5px;
+            min-height: 40px;
+            text-align: center;
+            font-style: italic;
+            transition: background-color 0.3s;
+        }
+
+        #chart-detail.active {
+            background-color: #fff3cd;
+            border-color: #ffc107;
+            font-weight: bold;
+        }
+
+        /* Modal Styling (Sama untuk HP dan Laptop) */
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000; /* Pastikan di atas segalanya */
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0,0,0,0.6);
+            backdrop-filter: blur(3px);
+            animation: modalFadeIn 0.5s;
+        }
+
+        .modal-content {
+            background-color: #fefefe;
+            margin: 15% auto;
+            padding: 25px;
+            border: none;
+            width: 90%; /* Lebar lebih besar di HP */
+            border-radius: 10px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+            position: relative;
+            animation: slideInTop 0.5s;
+        }
+
+        @keyframes slideInTop {
+            from { transform: translateY(-50px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+
+        .close-button {
+            color: #aaa;
+            float: right;
+            font-size: 30px;
+            font-weight: bold;
+        }
+
+        .close-button:hover,
+        .close-button:focus {
+            color: #333;
+            text-decoration: none;
+            cursor: pointer;
+        }
+
+        /* ================================================= */
+        /* MEDIA QUERY: TAMPILAN LAPTOP (Layar > 768px) */
+        /* ================================================= */
+        @media (min-width: 768px) {
+            body {
+                padding: 30px;
+            }
+            .container {
+                max-width: 900px; /* Lebar maksimum di Laptop */
+                padding: 40px;
+                border-radius: 12px;
+            }
+            h1 {
+                font-size: 2.5em; /* Ukuran font lebih besar */
+            }
+            #ipmChartContainer {
+                height: 450px; /* Tinggi ideal untuk Laptop */
+                padding: 20px;
+            }
+            .info-button {
+                width: 350px; /* Lebar tombol lebih kecil dan terpusat */
+                padding: 15px 30px;
+            }
+            .modal-content {
+                width: 60%; /* Lebar modal lebih kecil */
+                margin: 10% auto;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1 class="animated-title">📊 Pertumbuhan Indeks Pembangunan Manusia (IPM) Indonesia</h1>
+
+        <div id="ipmChartContainer">
+            <canvas id="ipmChart"></canvas>
+        </div>
+
+        <button class="info-button" onclick="document.getElementById('myModal').style.display='block'">
+            Baca Penjelasan Lengkap IPM
+        </button>
+
+        <div id="explanation">
+            <p><strong>IPM (Indeks Pembangunan Manusia)</strong> adalah indikator kunci keberhasilan pembangunan. IPM dibentuk oleh tiga dimensi: **Umur Panjang & Hidup Sehat**, **Pengetahuan**, dan **Standar Hidup Layak**.</p>
+            <p>Grafik ini menunjukkan tren peningkatan IPM Indonesia, dengan data terbaru yang mendekati kategori pembangunan manusia sangat tinggi.</p>
+        </div>
+
+        <div id="chart-detail">
+            Klik pada salah satu titik data (lingkaran di grafik) untuk melihat detail pertumbuhan IPM pada tahun tersebut.
+        </div>
+
+    </div>
+
+    <div id="myModal" class="modal">
+        <div class="modal-content">
+            <span class="close-button" onclick="document.getElementById('myModal').style.display='none'">&times;</span>
+            <h2>Penjelasan Lengkap Indeks Pembangunan Manusia (IPM)</h2>
+            <p><strong>IPM Indonesia</strong> terus mengalami peningkatan, yang merupakan sinyal positif dari pembangunan nasional. Berikut adalah komponen utama yang diukur:</p>
+            <ul>
+                <li>
+                    <strong>Angka Harapan Hidup (AHH):</strong> Dimensi kesehatan.
+                </li>
+                <li>
+                    <strong>Harapan Lama Sekolah (HLS) & Rata-Rata Lama Sekolah (RLS):</strong> Dimensi pendidikan.
+                </li>
+                <li>
+                    <strong>Pengeluaran per Kapita yang Disesuaikan:</strong> Dimensi standar hidup layak (daya beli).
+                </li>
+            </ul>
+            <p>Peningkatan IPM menunjukkan adanya perbaikan mutu hidup masyarakat secara berkelanjutan. Gunakan fitur **Ctrl/Cmd + Scroll** di area grafik untuk melakukan *zoom*!</p>
+        </div>
+    </div>
+
+    <script>
+        // Data Dummy Pertumbuhan IPM Indonesia
+        const ipmData = {
+            labels: ['2018', '2019', '2020', '2021', '2022', '2023'],
+            datasets: [{
+                label: 'Nilai IPM Indonesia',
+                data: [71.39, 71.92, 71.94, 72.29, 72.91, 73.77], // Data dummy
+                borderColor: '#007bff',
+                backgroundColor: 'rgba(0, 123, 255, 0.6)',
+                tension: 0.4,
+                pointRadius: 6, /* Lebih kecil di mobile */
+                pointHoverRadius: 10,
+                pointBackgroundColor: '#28a745',
+                pointBorderColor: '#fff',
+                pointBorderWidth: 2,
+            }]
+        };
+
+        const ctx = document.getElementById('ipmChart').getContext('2d');
+        let ipmChart = new Chart(ctx, {
+            type: 'line',
+            data: ipmData,
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        position: 'top',
+                    },
+                    title: {
+                        display: true,
+                        text: 'Tren IPM Indonesia (Skala 0-100)',
+                    },
+                },
+                scales: {
+                    y: {
+                        beginAtZero: false,
+                        min: 70,
+                        title: {
+                            display: true,
+                            text: 'Nilai IPM'
+                        }
+                    },
+                    x: {
+                        title: {
+                            display: true,
+                            text: 'Tahun'
+                        }
+                    }
+                },
+                // Interaksi saat titik data diklik
+                onClick: (e) => {
+                    const activePoints = ipmChart.getElementsAtEventForMode(e, 'nearest', { intersect: true }, true);
+
+                    if (activePoints.length > 0) {
+                        const firstPoint = activePoints[0];
+                        const year = ipmData.labels[firstPoint.index];
+                        const value = ipmData.datasets[firstPoint.datasetIndex].data[firstPoint.index];
+
+                        const detailElement = document.getElementById('chart-detail');
+                        detailElement.innerHTML = `<strong>Detail Tahun ${year}:</strong> Nilai IPM adalah <strong>${value}</strong>. Ini mengindikasikan perbaikan status pembangunan manusia pada tahun tersebut.`;
+                        detailElement.classList.add('active');
+
+                        setTimeout(() => {
+                            detailElement.classList.remove('active');
+                        }, 5000);
+                    }
+                }
+            }
+        });
+
+        // Fitur Zoom In/Out (Ctrl/Cmd + Scroll)
+        document.getElementById('ipmChartContainer').addEventListener('wheel', (e) => {
+            if (e.ctrlKey || e.metaKey) { // Mendukung Ctrl (Windows) dan Cmd (Mac)
+                e.preventDefault();
+                const scale = ipmChart.options.scales.y;
+                let range = scale.max - scale.min;
+                const zoomFactor = 0.05;
+
+                if (e.deltaY < 0) { // Scroll Up = Zoom In
+                    scale.min += range * zoomFactor;
+                    scale.max -= range * zoomFactor;
+                } else { // Scroll Down = Zoom Out
+                    scale.min -= range * zoomFactor;
+                    scale.max += range * zoomFactor;
+                }
+
+                // Batasi nilai agar tetap di rentang logis
+                scale.min = Math.max(scale.min, 0);
+                scale.max = Math.min(scale.max, 100);
+
+                ipmChart.update();
+            }
+        });
+
+    </script>
+
+</body>
+</html>
+
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Penjelasan Mendalam IPM Indonesia</title>
+    <style>
+        /* BASE STYLES & THEME */
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 15px;
+            background-color: #eef2f7; /* Background Biru Muda */
+            color: #333;
+            line-height: 1.6;
+        }
+
+        .container {
+            max-width: 90%;
+            margin: 0 auto;
+            background: #ffffff;
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.15);
+        }
+
+        h1 {
+            color: #007bff; /* Biru Primer */
+            text-align: center;
+            margin-bottom: 10px;
+            padding-bottom: 10px;
+            border-bottom: 3px solid #007bff;
+            font-size: 2em;
+            animation: fadeInDown 1s ease-in-out;
+        }
+
+        h2 {
+            color: #28a745; /* Hijau Sekunder */
+            border-left: 5px solid #28a745;
+            padding-left: 10px;
+            margin-top: 30px;
+            font-size: 1.5em;
+        }
+
+        @keyframes fadeInDown {
+            from { opacity: 0; transform: translateY(-20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* --- TAB NAVIGATION STYLES --- */
+        .tab-nav {
+            display: flex;
+            justify-content: center;
+            margin: 20px 0;
+            border-bottom: 2px solid #ccc;
+        }
+
+        .tab-button {
+            background-color: #f8f9fa;
+            border: none;
+            padding: 10px 15px;
+            cursor: pointer;
+            font-size: 1em;
+            transition: background-color 0.3s, color 0.3s;
+            border-radius: 5px 5px 0 0;
+            margin: 0 2px;
+            font-weight: 600;
+        }
+
+        .tab-button.active {
+            background-color: #007bff;
+            color: white;
+            border-bottom: 2px solid #007bff;
+        }
+
+        .tab-content {
+            padding: 20px 0;
+            border: 1px solid #dee2e6;
+            border-radius: 0 0 8px 8px;
+            padding: 20px;
+        }
+
+        .tab-pane {
+            display: none;
+            animation: fadeIn 0.8s;
+        }
+
+        .tab-pane.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        /* --- ACCORDION STYLES (Untuk Komponen IPM) --- */
+        .accordion-item {
+            border: 1px solid #ddd;
+            margin-bottom: 10px;
+            border-radius: 6px;
+            overflow: hidden;
+        }
+
+        .accordion-header {
+            background-color: #e9ecef;
+            padding: 15px;
+            cursor: pointer;
+            font-weight: 700;
+            color: #333;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            transition: background-color 0.3s;
+        }
+
+        .accordion-header:hover {
+            background-color: #dee2e6;
+        }
+
+        .accordion-content {
+            padding: 0 15px;
+            background-color: #fefefe;
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.5s ease-out, padding 0.5s ease-out;
+        }
+
+        .accordion-header.active + .accordion-content {
+            max-height: 500px; /* Nilai besar agar konten terlihat */
+            padding: 15px;
+        }
+
+        .accordion-icon {
+            font-size: 1.2em;
+            transition: transform 0.3s;
+        }
+
+        .accordion-header.active .accordion-icon {
+            transform: rotate(45deg); /* Rotasi ikon saat aktif */
+        }
+        
+        /* MEDIA QUERY: LAPTOP */
+        @media (min-width: 768px) {
+            .container {
+                max-width: 900px;
+                padding: 40px;
+            }
+            h1 {
+                font-size: 3em;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>🔍 Pemahaman Mendalam Indeks Pembangunan Manusia (IPM)</h1>
+        <p style="text-align: center; font-style: italic; color: #555;">IPM adalah indikator komposit yang mengukur capaian pembangunan manusia berdasarkan sejumlah komponen dasar kualitas hidup.</p>
+
+        <div class="tab-nav">
+            <button class="tab-button active" onclick="openTab(event, 'Definisi')">Definisi & Konsep</button>
+            <button class="tab-button" onclick="openTab(event, 'Komponen')">3 Dimensi IPM</button>
+            <button class="tab-button" onclick="openTab(event, 'Sejarah')">Sejarah & Klasifikasi</button>
+        </div>
+
+        <div class="tab-content">
+            <div id="Definisi" class="tab-pane active">
+                <h2>Definisi Umum IPM</h2>
+                <p><strong>Indeks Pembangunan Manusia (IPM)</strong>, atau dikenal secara internasional sebagai *Human Development Index* (HDI), adalah sebuah ringkasan ukuran pencapaian rata-rata dalam dimensi kunci pembangunan manusia:</p>
+                <ul>
+                    <li>Hidup panjang dan sehat (kesehatan).</li>
+                    <li>Pengetahuan (pendidikan).</li>
+                    <li>Standar hidup layak (ekonomi).</li>
+                </ul>
+                <blockquote style="background: #f0f8ff; border-left: 4px solid #007bff; padding: 10px 15px;">
+                    <p>IPM digunakan sebagai alat untuk membandingkan negara dan wilayah secara global dan regional, membantu pembuat kebijakan fokus pada peningkatan kesejahteraan masyarakat, bukan hanya pertumbuhan ekonomi.</p>
+                </blockquote>
+            </div>
+
+            <div id="Komponen" class="tab-pane">
+                <h2>Komponen Pembentuk IPM (3 Dimensi, 4 Indikator)</h2>
+                <p>IPM dikalkulasi menggunakan rata-rata geometrik dari tiga indeks yang dinormalisasi:</p>
+
+                <div class="accordion-item">
+                    <div class="accordion-header" onclick="toggleAccordion(this)">
+                        <span>1. Dimensi Umur Panjang dan Hidup Sehat (Kesehatan)</span>
+                        <span class="accordion-icon">+</span>
+                    </div>
+                    <div class="accordion-content">
+                        <p><strong>Indikator: Angka Harapan Hidup (AHH) saat lahir.</strong></p>
+                        <p><strong>Definisi:</strong> Rata-rata perkiraan lama hidup bayi yang baru lahir, jika pola mortalitas pada saat ia lahir tetap sama sepanjang hidupnya. Semakin tinggi AHH, semakin baik tingkat kesehatan dan sanitasi suatu wilayah.</p>
+                        <p style="font-style: italic; color: #6c757d;">(Nilai ini dinormalisasi antara 20 tahun dan 85 tahun)</p>
+                    </div>
+                </div>
+
+                <div class="accordion-item">
+                    <div class="accordion-header" onclick="toggleAccordion(this)">
+                        <span>2. Dimensi Pengetahuan (Pendidikan)</span>
+                        <span class="accordion-icon">+</span>
+                    </div>
+                    <div class="accordion-content">
+                        <p>Dimensi ini menggunakan dua indikator:</p>
+                        <ol>
+                            <li>
+                                <strong>Indikator: Harapan Lama Sekolah (HLS).</strong>
+                                <p><strong>Definisi:</strong> Jumlah tahun sekolah yang diharapkan akan dijalani oleh anak pada usia tertentu di masa depan, mencerminkan potensi akses pendidikan.</p>
+                            </li>
+                            <li>
+                                <strong>Indikator: Rata-Rata Lama Sekolah (RLS).</strong>
+                                <p><strong>Definisi:</strong> Jumlah rata-rata tahun pendidikan yang telah ditempuh oleh penduduk berusia 25 tahun ke atas. Ini mencerminkan capaian pendidikan riil penduduk saat ini.</p>
+                            </li>
+                        </ol>
+                        <p style="font-style: italic; color: #6c757d;">(Nilai HLS dinormalisasi antara 0 dan 18 tahun, RLS antara 0 dan 15 tahun)</p>
+                    </div>
+                </div>
+
+                <div class="accordion-item">
+                    <div class="accordion-header" onclick="toggleAccordion(this)">
+                        <span>3. Dimensi Standar Hidup Layak (Ekonomi)</span>
+                        <span class="accordion-icon">+</span>
+                    </div>
+                    <div class="accordion-content">
+                        <p><strong>Indikator: Pengeluaran Per Kapita yang Disesuaikan (Atau PDB/GNI per Kapita disesuaikan).</strong></p>
+                        <p><strong>Definisi:</strong> Di Indonesia, Badan Pusat Statistik (BPS) menggunakan data pengeluaran riil per kapita yang disesuaikan (daya beli). Nilai ini dihitung berdasarkan harga konstan dan logaritma natural untuk mencerminkan diminishing returns (peningkatan kekayaan tidak selalu berarti peningkatan kesejahteraan yang sama besarnya).</p>
+                        <p style="font-style: italic; color: #6c757d;">(Mengukur daya beli dan kemampuan masyarakat untuk menikmati standar hidup yang memadai.)</p>
+                    </div>
+                </div>
+            </div>
+
+            <div id="Sejarah" class="tab-pane">
+                <h2>Sejarah Singkat IPM</h2>
+                <p>IPM pertama kali dikembangkan oleh ekonom Pakistan **Mahbub ul Haq** bersama dengan ekonom India **Amartya Sen** pada tahun 1990, dan diluncurkan sebagai bagian dari Laporan Pembangunan Manusia (HDR) Program Pembangunan Perserikatan Bangsa-Bangsa (UNDP).</p>
+                <p>Tujuannya adalah untuk menggeser fokus evaluasi pembangunan dari semata-mata pertumbuhan Pendapatan Domestik Bruto (PDB) ke pendekatan yang lebih luas dan berpusat pada manusia, yaitu sejauh mana manusia dapat menjalani hidup yang mereka hargai.</p>
+
+                <h2>Klasifikasi Kategori IPM (BPS/UNDP)</h2>
+                <p>IPM dikelompokkan ke dalam empat kategori pembangunan manusia:</p>
+                <ul style="list-style-type: none; padding-left: 0;">
+                    <li style="margin-bottom: 8px;">
+                        <span style="display: inline-block; width: 120px; font-weight: bold;">Sangat Tinggi:</span> Nilai IPM di atas 80.00
+                    </li>
+                    <li style="margin-bottom: 8px;">
+                        <span style="display: inline-block; width: 120px; font-weight: bold;">Tinggi:</span> Nilai IPM antara 70.00 - 80.00
+                    </li>
+                    <li style="margin-bottom: 8px;">
+                        <span style="display: inline-block; width: 120px; font-weight: bold;">Sedang:</span> Nilai IPM antara 60.00 - 70.00
+                    </li>
+                    <li>
+                        <span style="display: inline-block; width: 120px; font-weight: bold;">Rendah:</span> Nilai IPM di bawah 60.00
+                    </li>
+                </ul>
+                <p style="margin-top: 15px; background: #fff0f0; border: 1px solid #dc3545; padding: 10px; border-radius: 5px;">
+                    *Catatan: IPM Indonesia saat ini (data terakhir) berada di kategori **Tinggi** dan terus mendekati batas atas 80.00.
+                </p>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // Fungsi untuk mengaktifkan TAB
+        function openTab(evt, tabName) {
+            let i, tabcontent, tablinks;
+
+            // Sembunyikan semua tab content
+            tabcontent = document.getElementsByClassName("tab-pane");
+            for (i = 0; i < tabcontent.length; i++) {
+                tabcontent[i].classList.remove("active");
+            }
+
+            // Nonaktifkan semua tombol tab
+            tablinks = document.getElementsByClassName("tab-button");
+            for (i = 0; i < tablinks.length; i++) {
+                tablinks[i].classList.remove("active");
+            }
+
+            // Tampilkan tab saat ini, dan aktifkan tombol yang diklik
+            document.getElementById(tabName).classList.add("active");
+            evt.currentTarget.classList.add("active");
+        }
+
+        // Fungsi untuk mengaktifkan ACCORDION
+        function toggleAccordion(header) {
+            header.classList.toggle("active");
+            const content = header.nextElementSibling;
+
+            if (content.style.maxHeight) {
+                // Tutup accordion
+                content.style.maxHeight = null;
+                content.style.padding = '0 15px'; // Hapus padding horizontal saat tertutup
+            } else {
+                // Buka accordion
+                content.style.maxHeight = content.scrollHeight + 30 + "px"; // +30 untuk padding
+                content.style.padding = '15px'; // Tambahkan padding
+            }
+        }
+        
+        // Atur agar padding konten accordion tertutup di awal load
+        document.addEventListener('DOMContentLoaded', (event) => {
+            const contents = document.getElementsByClassName('accordion-content');
+            for (let i = 0; i < contents.length; i++) {
+                contents[i].style.padding = '0 15px';
+            }
+        });
+    </script>
+
+</body>
+</html>
